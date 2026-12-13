@@ -1,0 +1,52 @@
+services:
+  sci-analysis:
+    build:
+      context: ../../
+      dockerfile: Dockerfile
+    container_name: sci-analysis
+    restart: unless-stopped
+    environment:
+      POSTGRES_HOST: sci-postgres
+      POSTGRES_PORT: "5432"
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: admin
+      POSTGRES_DB_NAME: sci
+      POSTGRES_SSL_MODE: disable
+    depends_on:
+      sci-postgres:
+        condition: service_healthy
+    volumes:
+      - /etc/localtime:/etc/localtime:ro
+      - /var/log/sci:/app/logs
+      - ../../configs:/app/configs:ro
+    ports:
+      - "127.0.0.1:8080:8080"
+    networks:
+      - sci-net
+
+  sci-postgres:
+    image: postgres:19-alpine
+    container_name: sci-postgres
+    environment:
+      POSTGRES_DB: sci
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: admin
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U admin -d sci"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    volumes:
+      - sci_data:/var/lib/postgresql
+      - sci_logs:/var/log/postgres-server
+    ports:
+      - "5432:5432"
+    restart: unless-stopped
+    networks:
+      - sci-net
+
+networks:
+  sci-net:
+volumes:
+  sci_data:
+  sci_logs:

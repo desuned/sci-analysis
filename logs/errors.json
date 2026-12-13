@@ -1,0 +1,2 @@
+{"time":"14.12.2026 01:33:32","level":"ERROR","msg":"error","version":"v0.0.0-dev","caller":{"func":"main.run","file":"./main.go","line":39}}
+{"time":"14.12.2026 01:34:07","level":"ERROR","msg":"error","version":"v0.0.0-dev","caller":{"func":"main.run","file":"./main.go","line":39}}

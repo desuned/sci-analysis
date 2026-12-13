@@ -1,0 +1,47 @@
+{
+  "shutdown_timeout_sec": 15,
+  "server": {
+    "port": "8080",
+    "read_timeout_sec": 30,
+    "write_timeout_sec": 30
+  },
+  "postgres": {
+      "host": "localhost",
+      "port": "5432",
+      "user": "admin",
+      "password": "admin",
+      "db_name": "sci",
+      "ssl_mode": "disable",
+      "max_conns": 10,
+      "connect_timeout_sec": 5
+  },
+  "logs": [
+    {
+      "output": "/dev/stdout",
+      "lang": "en",
+      "time_format": "02.01.2006 15:04:05",
+      "level": "debug",
+      "type": "text",
+      "caller": false,
+      "color": true
+    },
+    {
+      "output": "./logs/debug.json",
+      "lang": "en",
+      "time_format": "02.01.2006 15:04:05",
+      "level": "debug",
+      "type": "json",
+      "caller": false,
+      "color": false
+    },
+    {
+      "output": "./logs/errors.json",
+      "lang": "en",
+      "time_format": "02.01.2006 15:04:05",
+      "level": "error",
+      "type": "json",
+      "caller": true,
+      "color": false
+    }
+  ]
+}
