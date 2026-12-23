@@ -1,0 +1,29 @@
+mode: once            # once — прогнать план и выйти; loop — крутить бесконечно
+rounds: 1             # once: сколько раз повторить весь список ниже
+interval_ms: 100      # пауза между запросами
+shuffle: false        # перемешивать ли запросы внутри раунда
+loop:                 # используется только при mode: loop
+  rps: 0.5
+  max_requests: 1000  # стоп-условие, 0 = без ограничения
+
+scenarios:
+  - name: checkout          # gateway->orders->billing->pricing + orders->notifier (sync/async)
+    count: 20
+    params:
+      async_ratio: 0.5
+  - name: checkout_retry    # 503 на 1-й попытке, повтор gateway->orders
+    count: 5
+  - name: checkout_cycle    # orders->billing->orders
+    count: 5
+  - name: self_call         # gateway->gateway (отсечь)
+    count: 3
+  - name: noise_health      # одиночный SERVER-спан (отсечь)
+    count: 3
+  - name: noise_internal    # только INTERNAL (отсечь)
+    count: 2
+  - name: noise_orphan      # спан с несуществующим parentSpanId (отсечь)
+    count: 2
+  - name: noise_no_service  # спан сервиса без service.name (отсечь); варианты чередуются
+    count: 2
+    params:
+      variants: [missing, unknown_service]

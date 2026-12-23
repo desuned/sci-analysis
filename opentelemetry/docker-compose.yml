@@ -1,0 +1,161 @@
+services:
+  trace-sink:
+    build:
+      context: ./trace-sink
+    environment:
+      GRPC_ADDR: ":4317"
+      HEALTH_ADDR: ":8081"
+      OUTPUT_DIR: "/output"
+      OUTPUT_FORMAT: "${OUTPUT_FORMAT:-both}"
+      PRETTY: "${PRETTY:-false}"
+    volumes:
+      - ./output:/output
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8081/health"]
+      interval: 2s
+      timeout: 2s
+      retries: 10
+    mem_limit: 64m
+
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.123.0
+    command: ["--config=/etc/otelcol-contrib/config.yaml"]
+    volumes:
+      - ./otel-collector-config.yaml:/etc/otelcol-contrib/config.yaml:ro
+    ports:
+      - "4317:4317"
+      - "4318:4318"
+    depends_on:
+      trace-sink:
+        condition: service_healthy
+    mem_limit: 128m
+
+  pricing:
+    build:
+      context: ./stand
+      args:
+        SERVICE: pricing
+    environment:
+      OTEL_EXPORTER_OTLP_ENDPOINT: "otel-collector:4317"
+      LISTEN_ADDR: ":8080"
+      DELAY_MS: "${PRICING_DELAY_MS:-5}"
+    depends_on:
+      - otel-collector
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8080/livez"]
+      interval: 2s
+      timeout: 2s
+      retries: 10
+    mem_limit: 32m
+
+  notifier:
+    build:
+      context: ./stand
+      args:
+        SERVICE: notifier
+    environment:
+      OTEL_EXPORTER_OTLP_ENDPOINT: "otel-collector:4317"
+      LISTEN_ADDR: ":8080"
+      DELAY_MS: "${NOTIFIER_DELAY_MS:-10}"
+    depends_on:
+      - otel-collector
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8080/livez"]
+      interval: 2s
+      timeout: 2s
+      retries: 10
+    mem_limit: 32m
+
+  orders:
+    build:
+      context: ./stand
+      args:
+        SERVICE: orders
+    environment:
+      OTEL_EXPORTER_OTLP_ENDPOINT: "otel-collector:4317"
+      LISTEN_ADDR: ":8080"
+      PRICING_URL: "http://pricing:8080"
+      BILLING_URL: "http://billing:8080"
+      NOTIFIER_URL: "http://notifier:8080"
+      ASYNC_RATIO: "${ASYNC_RATIO:-0.5}"
+    depends_on:
+      - otel-collector
+      - pricing
+      - notifier
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8080/livez"]
+      interval: 2s
+      timeout: 2s
+      retries: 10
+    mem_limit: 32m
+
+  billing:
+    build:
+      context: ./stand
+      args:
+        SERVICE: billing
+    environment:
+      OTEL_EXPORTER_OTLP_ENDPOINT: "otel-collector:4317"
+      LISTEN_ADDR: ":8080"
+      DELAY_MS: "${BILLING_DELAY_MS:-120}"
+      PRICING_URL: "http://pricing:8080"
+      ORDERS_URL: "http://orders:8080"
+    depends_on:
+      - otel-collector
+      - pricing
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8080/livez"]
+      interval: 2s
+      timeout: 2s
+      retries: 10
+    mem_limit: 32m
+
+  gateway:
+    build:
+      context: ./stand
+      args:
+        SERVICE: gateway
+    environment:
+      OTEL_EXPORTER_OTLP_ENDPOINT: "otel-collector:4317"
+      LISTEN_ADDR: ":8080"
+      SELF_URL: "http://gateway:8080"
+      ORDERS_URL: "http://orders:8080"
+      PRICING_URL: "http://pricing:8080"
+    ports:
+      - "8080:8080"
+    depends_on:
+      otel-collector:
+        condition: service_started
+      orders:
+        condition: service_healthy
+      pricing:
+        condition: service_healthy
+      billing:
+        condition: service_healthy
+      notifier:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8080/livez"]
+      interval: 2s
+      timeout: 2s
+      retries: 10
+    mem_limit: 32m
+
+  loadgen:
+    build:
+      context: ./stand
+      args:
+        SERVICE: loadgen
+    environment:
+      GATEWAY_URL: "http://gateway:8080"
+      CONFIG_PATH: "/config/scenarios.yaml"
+      LOAD_MODE: "${LOAD_MODE:-}"
+      ROUNDS: "${ROUNDS:-}"
+      SCENARIOS: "${SCENARIOS:-}"
+      FLUSH_WAIT: "${FLUSH_WAIT:-3s}"
+    volumes:
+      - ./loadgen/scenarios.yaml:/config/scenarios.yaml:ro
+    depends_on:
+      gateway:
+        condition: service_healthy
+    mem_limit: 32m
